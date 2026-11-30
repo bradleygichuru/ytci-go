@@ -151,10 +151,11 @@ func (c *Client) NearbySearchWithOptions(ctx context.Context, opts NearbySearchO
 	if opts.MaxResultCount > 20 {
 		opts.MaxResultCount = 20
 	}
+	explicitIncluded := len(opts.IncludedTypes) > 0
 	if len(opts.IncludedTypes) == 0 {
 		opts.IncludedTypes = includedTouristTypes
 	}
-	if len(opts.ExcludedTypes) == 0 {
+	if len(opts.ExcludedTypes) == 0 && !explicitIncluded {
 		opts.ExcludedTypes = excludedNonTouristTypes
 	}
 
