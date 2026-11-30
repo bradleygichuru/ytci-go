@@ -170,6 +170,88 @@ func (h *PlacesHandler) Search(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{"results": results})
 }
 
+// SearchByType returns Google Places nearby results filtered by included/excluded
+// type params, for surfacing ancillary services (car hire, ATM, pharmacy, etc.)
+// that are excluded from the tourist-focused nearby search. Query params:
+//   lat, lng (required): center point
+//   types (optional, comma-separated): included Google Place types
+//   excludedTypes (optional, comma-separated): excluded Google Place types
+//   radius_km (optional, default 50): search radius in kilometres
+func (h *PlacesHandler) SearchByType(w http.ResponseWriter, r *http.Request) {
+	latStr, lngStr := r.URL.Query().Get("lat"), r.URL.Query().Get("lng")
+	if latStr == "" || lngStr == "" {
+		handler.WriteError(w, http.StatusBadRequest, "INVALID_REQUEST", "lat and lng are required")
+		return
+	}
+	lat, latErr := strconv.ParseFloat(latStr, 64)
+	lng, lngErr := strconv.ParseFloat(lngStr, 64)
+	if latErr != nil || lngErr != nil {
+		handler.WriteError(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid lat or lng")
+		return
+	}
+
+	radiusMeters := 50000
+	if rStr := r.URL.Query().Get("radius_km"); rStr != "" {
+		if r, err := strconv.ParseFloat(rStr, 64); err == nil && r > 0 {
+			radiusMeters = int(r * 1000)
+		}
+	}
+
+	opts := places.NearbySearchOptions{
+		Center:         places.LatLng{Latitude: lat, Longitude: lng},
+		RadiusMeters:   float64(radiusMeters),
+		MaxResultCount: 20,
+		IncludedTypes:  parseTypes(r.URL.Query().Get("types")),
+		ExcludedTypes:  parseTypes(r.URL.Query().Get("excludedTypes")),
+	}
+
+	ctx := r.Context()
+	results, err := h.client.NearbySearchWithOptions(ctx, opts)
+	if err != nil {
+		handler.WriteServerError(w, r, "PLACES_ERROR", "failed to search places by type", err)
+		return
+	}
+
+	items := make([]map[string]interface{}, 0, len(results))
+	for _, p := range results {
+		loc := map[string]interface{}{}
+		if p.Location != nil {
+			loc = map[string]interface{}{
+				"latitude":  p.Location.Latitude,
+				"longitude": p.Location.Longitude,
+			}
+		}
+		items = append(items, map[string]interface{}{
+			"placeId":          p.PlaceID,
+			"displayName":      p.GetDisplayName(),
+			"formattedAddress": p.FormattedAddress,
+			"location":         loc,
+			"types":            p.Types,
+			"rating":           p.Rating,
+			"userRatingCount":  p.UserRatingCount,
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"results": items})
+}
+
+// parseTypes splits a comma-separated query param into a slice, trimming
+// whitespace and dropping empty entries.
+func parseTypes(s string) []string {
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func (h *PlacesHandler) GetLocation(w http.ResponseWriter, r *http.Request) {
 	placeID := r.URL.Query().Get("place_id")
 	if placeID == "" {
