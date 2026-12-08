@@ -40,4 +40,9 @@ func (h *Handler) RegisterAdmin(r chi.Router) {
 	r.Get("/settings", h.AdminGetSettings)
 	r.Patch("/settings", h.AdminUpdateSettings)
 	r.Post("/uploads/presign", h.AdminPresign)
+	r.Get("/counties", h.ListAdminCounties)
+	r.Get("/counties/{gid}", h.GetAdminCounty)
+	r.Post("/counties", h.CreateAdminCounty)
+	r.Patch("/counties/{gid}", h.UpdateAdminCounty)
+	r.Delete("/counties/{gid}", h.DeleteAdminCounty)
 }

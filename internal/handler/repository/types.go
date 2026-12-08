@@ -317,6 +317,38 @@ type submissionResponse struct {
 	SubmittedAt   string `json:"submittedAt"`
 }
 
+type countyProfile struct {
+	GID             int       `json:"gid"`
+	Slug            string    `json:"slug"`
+	Name            string    `json:"name"`
+	Summary         string    `json:"summary"`
+	BodyMD          string    `json:"bodyMd"`
+	HeroMediaID     *string   `json:"heroMediaId"`
+	Highlights      []string  `json:"highlights"`
+	TourismNotes    *string   `json:"tourismNotes"`
+	ConservationNotes *string  `json:"conservationNotes"`
+	Featured        bool      `json:"featured"`
+	Status          string    `json:"status"`
+	PublishedAt     *string   `json:"publishedAt"`
+	IsDemo          bool      `json:"isDemo"`
+	CreatedAt       string    `json:"createdAt"`
+	UpdatedAt       string    `json:"updatedAt"`
+	EntryCount      int       `json:"entryCount"`
+}
+
+type countyProfileInput struct {
+	Slug            string   `json:"slug"`
+	Summary         string   `json:"summary"`
+	BodyMD          string   `json:"bodyMd"`
+	HeroMediaID     *string  `json:"heroMediaId"`
+	Highlights      []string `json:"highlights"`
+	TourismNotes    *string  `json:"tourismNotes"`
+	ConservationNotes *string `json:"conservationNotes"`
+	Featured        *bool    `json:"featured"`
+	Status          string   `json:"status"`
+	IsDemo          *bool    `json:"isDemo"`
+}
+
 // ---------------------------------------------------------------------------
 // Admin writes
 // ---------------------------------------------------------------------------
@@ -377,4 +409,22 @@ type settingsPatch struct {
 	SubmissionIntro   *string `json:"submissionIntro"`
 	TermsVersion      *string `json:"termsVersion"`
 	DemoRecordsVisible *bool `json:"demoRecordsVisible"`
+}
+
+// ---------------------------------------------------------------------------
+// Collections and counties (public read)
+// ---------------------------------------------------------------------------
+
+type collectionItem struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
+type countyListItem struct {
+	GID        int    `json:"gid"`
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	EntryCount int    `json:"entryCount"`
+	HasProfile bool   `json:"hasProfile"`
 }

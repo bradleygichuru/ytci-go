@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -900,10 +901,11 @@ func (h *Handler) AdminGetSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := adminSettings{
-		ID:              "default",
-		SubmissionsOpen: s.Open,
-		SubmissionIntro: s.Intro,
-		TermsVersion:    s.Terms,
+		ID:                "default",
+		SubmissionsOpen:   s.Open,
+		SubmissionIntro:   s.Intro,
+		TermsVersion:      s.Terms,
+		DemoRecordsVisible: s.DemoVisible,
 	}
 	if s.UpdatedAt != nil {
 		resp.UpdatedAt = formatTime(*s.UpdatedAt)
@@ -930,14 +932,260 @@ UPDATE repository_settings SET
   submissions_open = COALESCE($1, submissions_open),
   submission_intro = COALESCE($2, submission_intro),
   terms_version = COALESCE($3, terms_version),
+  demo_records_visible = COALESCE($4, demo_records_visible),
   updated_at = now()
 WHERE id = 'default'`,
-		req.SubmissionsOpen, req.SubmissionIntro, req.TermsVersion)
+		req.SubmissionsOpen, req.SubmissionIntro, req.TermsVersion, req.DemoRecordsVisible)
 	if err != nil {
 		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to update repository settings", err)
 		return
 	}
 	h.AdminGetSettings(w, r)
+}
+
+// ---------------------------------------------------------------------------
+// County profiles (admin)
+// ---------------------------------------------------------------------------
+
+func (h *Handler) ListAdminCounties(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	rows, err := h.pool.Query(ctx, `
+SELECT kc.gid, kc.adm1_name, cp.slug, cp.status, cp.is_demo,
+       COALESCE(cnt.n, 0) AS entry_count
+FROM kenya_counties kc
+LEFT JOIN county_profiles cp ON cp.county_gid = kc.gid
+LEFT JOIN (
+  SELECT county_gid, count(*)::int AS n
+  FROM repository_entries
+  WHERE status = 'published'
+  GROUP BY county_gid
+) cnt ON cnt.county_gid = kc.gid
+ORDER BY kc.adm1_name`)
+	if err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to read county profiles", err)
+		return
+	}
+	defer rows.Close()
+	type countySummary struct {
+		GID         int    `json:"gid"`
+		Slug        string `json:"slug"`
+		Name        string `json:"name"`
+		Status      string `json:"status"`
+		IsDemo      bool   `json:"isDemo"`
+		EntryCount  int    `json:"entryCount"`
+		HasProfile  bool   `json:"hasProfile"`
+	}
+	items := make([]countySummary, 0, 47)
+	for rows.Next() {
+		var c countySummary
+		var name, slug, status *string
+		var isDemo *bool
+		if err := rows.Scan(&c.GID, &name, &slug, &status, &isDemo, &c.EntryCount); err != nil {
+			handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to read county profiles", err)
+			return
+		}
+		if name != nil {
+			c.Name = *name
+		}
+		if slug != nil {
+			c.Slug = *slug
+			c.HasProfile = true
+		}
+		if status != nil {
+			c.Status = deref(status)
+		} else {
+			c.Status = "draft"
+		}
+		if isDemo != nil {
+			c.IsDemo = *isDemo
+		}
+		items = append(items, c)
+	}
+	if err := rows.Err(); err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to read county profiles", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (h *Handler) countyByPathGID(w http.ResponseWriter, r *http.Request) (int, bool) {
+	raw := strings.TrimSpace(r.PathValue("gid"))
+	gid, err := strconv.Atoi(raw)
+	if err != nil {
+		handler.WriteError(w, http.StatusNotFound, "NOT_FOUND", "county not found")
+		return 0, false
+	}
+	return gid, true
+}
+
+func (h *Handler) GetAdminCounty(w http.ResponseWriter, r *http.Request) {
+	gid, ok := h.countyByPathGID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	var p countyProfile
+	var name string
+	var highlights []byte
+	err := h.pool.QueryRow(ctx, `
+SELECT kc.adm1_name, cp.slug, cp.summary, cp.body_md, cp.hero_media_id,
+       cp.highlights, cp.tourism_notes, cp.conservation_notes, cp.featured,
+       cp.status, cp.published_at, cp.is_demo
+FROM county_profiles cp
+JOIN kenya_counties kc ON kc.gid = cp.county_gid
+WHERE cp.county_gid = $1`, gid).
+		Scan(&name, &p.Slug, &p.Summary, &p.BodyMD, &p.HeroMediaID,
+			&highlights, &p.TourismNotes, &p.ConservationNotes, &p.Featured,
+			&p.Status, &p.PublishedAt, &p.IsDemo)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			handler.WriteError(w, http.StatusNotFound, "NOT_FOUND", "county profile not found")
+			return
+		}
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to read county profile", err)
+		return
+	}
+	p.GID = gid
+	p.Name = name
+	if highlights != nil {
+		if err := json.Unmarshal(highlights, &p.Highlights); err != nil {
+			p.Highlights = []string{}
+		}
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) CreateAdminCounty(w http.ResponseWriter, r *http.Request) {
+	if isModerator(r.Context()) {
+		handler.WriteError(w, http.StatusForbidden, "FORBIDDEN", "moderators cannot create county profiles")
+		return
+	}
+	var req countyProfileInput
+	if !decodeBody(w, r, 32*1024, &req) {
+		return
+	}
+	var v validationCollector
+	if strings.TrimSpace(req.Summary) == "" {
+		v.add("summary", "summary is required")
+	}
+	if strings.TrimSpace(req.BodyMD) == "" {
+		v.add("bodyMd", "bodyMd is required")
+	}
+	if v.write(w) {
+		return
+	}
+	ctx := r.Context()
+	slug := strings.ToLower(strings.TrimSpace(req.Slug))
+	if slug == "" {
+		slug = slugify(req.Summary)
+	}
+	var gid int
+	err := h.pool.QueryRow(ctx, `
+INSERT INTO county_profiles (county_gid, slug, summary, body_md, highlights, status)
+SELECT kc.gid, $2, NULLIF($3, ''), NULLIF($4, ''), $5::text[], 'draft'
+FROM kenya_counties kc
+WHERE lower(kc.adm1_name) = lower($1) OR kc.slug = $1
+RETURNING county_gid`,
+		req.Slug, slug, req.Summary, req.BodyMD, pqArray(req.Highlights)).Scan(&gid)
+	if err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to create county profile", err)
+		return
+	}
+	h.GetAdminCountyByID(w, r, gid)
+}
+
+func pqArray(values []string) []interface{} {
+	if values == nil {
+		return []interface{}{}
+	}
+	out := make([]interface{}, 0, len(values))
+	for _, v := range values {
+		out = append(out, v)
+	}
+	return out
+}
+
+func (h *Handler) GetAdminCountyByID(w http.ResponseWriter, r *http.Request, gid int) {
+	ctx := r.Context()
+	var p countyProfile
+	var name string
+	var highlights []byte
+	err := h.pool.QueryRow(ctx, `
+SELECT kc.adm1_name, cp.slug, cp.summary, cp.body_md, cp.hero_media_id,
+       cp.highlights, cp.tourism_notes, cp.conservation_notes, cp.featured,
+       cp.status, cp.published_at, cp.is_demo
+FROM county_profiles cp
+JOIN kenya_counties kc ON kc.gid = cp.county_gid
+WHERE cp.county_gid = $1`, gid).
+		Scan(&name, &p.Slug, &p.Summary, &p.BodyMD, &p.HeroMediaID,
+			&highlights, &p.TourismNotes, &p.ConservationNotes, &p.Featured,
+			&p.Status, &p.PublishedAt, &p.IsDemo)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			handler.WriteError(w, http.StatusNotFound, "NOT_FOUND", "county profile not found")
+			return
+		}
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to read county profile", err)
+		return
+	}
+	p.GID = gid
+	p.Name = name
+	if highlights != nil {
+		if err := json.Unmarshal(highlights, &p.Highlights); err != nil {
+			p.Highlights = []string{}
+		}
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) UpdateAdminCounty(w http.ResponseWriter, r *http.Request) {
+	gid, ok := h.countyByPathGID(w, r)
+	if !ok {
+		return
+	}
+	var req countyProfileInput
+	if !decodeBody(w, r, 32*1024, &req) {
+		return
+	}
+	ctx := r.Context()
+	_, err := h.pool.Exec(ctx, `
+UPDATE county_profiles SET
+  summary = COALESCE(NULLIF($1, ''), summary),
+  body_md = COALESCE(NULLIF($2, ''), body_md),
+  hero_media_id = $3,
+  highlights = $4::text[],
+  tourism_notes = $5,
+  conservation_notes = $6,
+  featured = $7,
+  status = COALESCE(NULLIF($8, ''), status),
+  is_demo = COALESCE($9, is_demo),
+  updated_at = now()
+WHERE county_gid = $10`,
+		req.Summary, req.BodyMD, req.HeroMediaID, pqArray(req.Highlights),
+		req.TourismNotes, req.ConservationNotes, req.Featured, req.Status,
+		req.IsDemo, gid)
+	if err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to update county profile", err)
+		return
+	}
+	h.GetAdminCountyByID(w, r, gid)
+}
+
+func (h *Handler) DeleteAdminCounty(w http.ResponseWriter, r *http.Request) {
+	if isModerator(r.Context()) {
+		handler.WriteError(w, http.StatusForbidden, "FORBIDDEN", "moderators cannot delete county profiles")
+		return
+	}
+	gid, ok := h.countyByPathGID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	if _, err := h.pool.Exec(ctx, `DELETE FROM county_profiles WHERE county_gid = $1`, gid); err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to delete county profile", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // ---------------------------------------------------------------------------
