@@ -2,19 +2,32 @@ package repository
 
 import "time"
 
-// Kinds are the four catalogue discriminators. The order is the public
-// collection order used by facets and stats.
-var Kinds = []string{"competition_entry", "innovation", "conservation_resource", "experience"}
+// Kinds are the catalogue discriminators. New kinds are additive: existing
+// entries keep their kind and URLs. The order is the public collection order
+// used by facets and stats.
+var Kinds = []string{
+	"competition_entry",
+	"innovation",
+	"conservation_resource",
+	"experience",
+	"publication",
+	"dataset",
+	"youth_story",
+}
 
 var kindLabels = map[string]string{
 	"competition_entry":     "Competitions",
 	"innovation":            "Youth Innovation",
 	"conservation_resource": "Conservation & Guides",
 	"experience":            "Travel Experiences",
+	"publication":           "Publications",
+	"dataset":               "Datasets",
+	"youth_story":           "Youth Stories",
 }
 
 // Public submissions are limited to the two collection types an entrant can
-// author. Guides and experiences are admin-authored (decision #2).
+// author. Guides, experiences, publications, datasets and youth stories are
+// admin-authored (decision #2).
 var publicKinds = map[string]bool{
 	"competition_entry": true,
 	"innovation":        true,
@@ -80,6 +93,7 @@ type publicSummary struct {
 	CoverURL      string  `json:"coverUrl"`
 	CoverThumbURL string  `json:"coverThumbUrl"`
 	PublishedAt   *string `json:"publishedAt"`
+	IsDemo        bool    `json:"isDemo"`
 }
 
 type galleryItem struct {
@@ -110,6 +124,32 @@ type teamMember struct {
 	Role string `json:"role,omitempty"`
 }
 
+// metadataRecord holds the type-specific fields stored one row per entry in
+// repository_entry_metadata. Typed columns are promoted for facets, search and
+// display; anything not yet promoted lives in Extra as raw JSON. Pointer fields
+// are NULL-safe for the LEFT JOIN scan.
+type metadataRecord struct {
+	DOI             *string
+	Publisher       *string
+	Journal         *string
+	ISSN            *string
+	ISBN            *string
+	Volume          *string
+	Issue           *string
+	Pages           *string
+	PublicationYear *int32
+	PeerReviewed    *bool
+	License         *string
+	Language        *string
+	DatasetFormat   *string
+	TemporalStart   *time.Time
+	TemporalEnd     *time.Time
+	SpatialCoverage *string
+	RightsHolder    *string
+	UsageNotes      *string
+	Extra           []byte
+}
+
 type publicDetail struct {
 	publicSummary
 	BodyMD      string          `json:"bodyMd"`
@@ -119,6 +159,7 @@ type publicDetail struct {
 	ExternalURL *string         `json:"externalUrl"`
 	Embed       *embedInfo      `json:"embed"`
 	TeamMembers []teamMember    `json:"teamMembers"`
+	Metadata    *metadataRecord `json:"metadata,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	UpdatedAt   string          `json:"updatedAt"`
 }
@@ -201,18 +242,20 @@ type statsResponse struct {
 }
 
 type publicSettings struct {
-	SubmissionsOpen bool   `json:"submissionsOpen"`
-	SubmissionIntro string `json:"submissionIntro"`
-	TermsVersion    string `json:"termsVersion"`
-	UpdatedAt       string `json:"updatedAt"`
+	SubmissionsOpen   bool   `json:"submissionsOpen"`
+	SubmissionIntro   string `json:"submissionIntro"`
+	TermsVersion      string `json:"termsVersion"`
+	UpdatedAt         string `json:"updatedAt"`
+	DemoRecordsVisible bool  `json:"demoRecordsVisible"`
 }
 
 type adminSettings struct {
-	ID              string `json:"id"`
-	SubmissionsOpen bool   `json:"submissionsOpen"`
-	SubmissionIntro string `json:"submissionIntro"`
-	TermsVersion    string `json:"termsVersion"`
-	UpdatedAt       string `json:"updatedAt"`
+	ID                string `json:"id"`
+	SubmissionsOpen   bool   `json:"submissionsOpen"`
+	SubmissionIntro   string `json:"submissionIntro"`
+	TermsVersion      string `json:"termsVersion"`
+	UpdatedAt         string `json:"updatedAt"`
+	DemoRecordsVisible bool  `json:"demoRecordsVisible"`
 }
 
 // ---------------------------------------------------------------------------
@@ -330,7 +373,8 @@ type moderationRequest struct {
 }
 
 type settingsPatch struct {
-	SubmissionsOpen *bool   `json:"submissionsOpen"`
-	SubmissionIntro *string `json:"submissionIntro"`
-	TermsVersion    *string `json:"termsVersion"`
+	SubmissionsOpen   *bool  `json:"submissionsOpen"`
+	SubmissionIntro   *string `json:"submissionIntro"`
+	TermsVersion      *string `json:"termsVersion"`
+	DemoRecordsVisible *bool `json:"demoRecordsVisible"`
 }

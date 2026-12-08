@@ -12,9 +12,13 @@ import (
 // accident.
 const entryColumns = `
 SELECT e.id::text, e.kind, e.slug, e.title, e.summary, coalesce(e.body_md, ''),
-       e.county, e.category, e.tags,
+       e.county, e.category, e.tags, e.is_demo,
        e.author_name, e.author_org, e.competition_name, e.competition_category,
        e.author_email, e.author_phone, e.author_age_band, e.team_members,
+       m.doi, m.publisher, m.journal, m.issn, m.isbn, m.volume, m.issue, m.pages,
+       m.publication_year, m.peer_reviewed, m.license, m.language,
+       m.dataset_format, m.temporal_start, m.temporal_end, m.spatial_coverage,
+       m.rights_holder, m.usage_notes, m.extra,
        e.cover_media_id::text, e.document_media_id::text,
        e.external_url, e.embed_url, e.embed_provider,
        e.status, e.source, e.featured, e.moderation_note, e.reviewed_by,
@@ -23,6 +27,7 @@ SELECT e.id::text, e.kind, e.slug, e.title, e.summary, coalesce(e.body_md, ''),
        cm.object_key, cm.thumbnail_key, cm.alt_text, cm.credit,
        dm.object_key, dm.original_name, dm.file_size_bytes
 FROM repository_entries e
+LEFT JOIN repository_entry_metadata m ON m.entry_id = e.id
 LEFT JOIN media_assets cm ON cm.id = e.cover_media_id
 LEFT JOIN media_assets dm ON dm.id = e.document_media_id`
 
@@ -36,6 +41,7 @@ type entryRecord struct {
 	County              *string
 	Category            *string
 	Tags                []string
+	IsDemo              bool
 	AuthorName          *string
 	AuthorOrg           *string
 	CompetitionName     *string
@@ -44,6 +50,7 @@ type entryRecord struct {
 	AuthorPhone         *string
 	AuthorAgeBand       *string
 	TeamMembers         []byte
+	Metadata            *metadataRecord
 	CoverMediaID        *string
 	DocumentMediaID     *string
 	ExternalURL         *string
@@ -77,11 +84,19 @@ type scanner interface {
 
 func scanEntry(row scanner) (entryRecord, error) {
 	var e entryRecord
+	e.Metadata = &metadataRecord{}
 	err := row.Scan(
 		&e.ID, &e.Kind, &e.Slug, &e.Title, &e.Summary, &e.BodyMD,
-		&e.County, &e.Category, &e.Tags,
+		&e.County, &e.Category, &e.Tags, &e.IsDemo,
 		&e.AuthorName, &e.AuthorOrg, &e.CompetitionName, &e.CompetitionCategory,
 		&e.AuthorEmail, &e.AuthorPhone, &e.AuthorAgeBand, &e.TeamMembers,
+		&e.Metadata.DOI, &e.Metadata.Publisher, &e.Metadata.Journal,
+		&e.Metadata.ISSN, &e.Metadata.ISBN, &e.Metadata.Volume, &e.Metadata.Issue,
+		&e.Metadata.Pages, &e.Metadata.PublicationYear, &e.Metadata.PeerReviewed,
+		&e.Metadata.License, &e.Metadata.Language, &e.Metadata.DatasetFormat,
+		&e.Metadata.TemporalStart, &e.Metadata.TemporalEnd,
+		&e.Metadata.SpatialCoverage, &e.Metadata.RightsHolder, &e.Metadata.UsageNotes,
+		&e.Metadata.Extra,
 		&e.CoverMediaID, &e.DocumentMediaID,
 		&e.ExternalURL, &e.EmbedURL, &e.EmbedProvider,
 		&e.Status, &e.Source, &e.Featured, &e.ModerationNote, &e.ReviewedBy,
@@ -217,6 +232,7 @@ func (e entryRecord) summaryDTO(ctx context.Context, h *Handler) publicSummary {
 		CoverURL:            coverURL,
 		CoverThumbURL:       thumbURL,
 		PublishedAt:         timePtr(e.PublishedAt),
+		IsDemo:              e.IsDemo,
 	}
 }
 
@@ -243,6 +259,7 @@ func (h *Handler) publicDetail(ctx context.Context, e entryRecord) publicDetail 
 		ExternalURL:   e.ExternalURL,
 		Embed:         e.embed(),
 		TeamMembers:   e.team(),
+		Metadata:      e.Metadata,
 		CreatedAt:     createdAt,
 		UpdatedAt:     updatedAt,
 	}
@@ -364,6 +381,7 @@ func (h *Handler) adminDTOs(ctx context.Context, entries []entryRecord) []adminE
 			ExternalURL:   e.ExternalURL,
 			Embed:         e.embed(),
 			TeamMembers:   e.team(),
+			Metadata:      e.Metadata,
 			CreatedAt:     createdAt,
 			UpdatedAt:     updatedAt,
 		}
