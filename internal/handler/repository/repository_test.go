@@ -396,13 +396,23 @@ UPDATE repository_entries SET document_media_id = $2 WHERE id = $1`, entryID, do
 	assert.Equal(t, external, body["externalUrl"])
 	assert.NotContains(t, rec.Body.String(), "amina@example.com")
 
-	// Facets and stats are real counts.
+	// Facets and stats are real counts. Zero-count kinds are still listed.
 	rec, body = h.do(t, "GET", "/v1/public/repository/facets", nil, "", "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	kinds := body["kinds"].([]any)
-	require.Len(t, kinds, 1)
-	assert.Equal(t, "competition_entry", kinds[0].(map[string]any)["value"])
-	assert.Equal(t, "Competitions", kinds[0].(map[string]any)["label"])
+	require.Len(t, kinds, 7)
+	byKind := map[string]float64{}
+	for _, k := range kinds {
+		m := k.(map[string]any)
+		byKind[m["value"].(string)] = m["count"].(float64)
+	}
+	assert.Equal(t, float64(1), byKind["competition_entry"])
+	assert.Equal(t, float64(0), byKind["innovation"])
+	assert.Equal(t, float64(0), byKind["conservation_resource"])
+	assert.Equal(t, float64(0), byKind["experience"])
+	assert.Equal(t, float64(0), byKind["publication"])
+	assert.Equal(t, float64(0), byKind["dataset"])
+	assert.Equal(t, float64(0), byKind["youth_story"])
 	counties := body["counties"].([]any)
 	require.Len(t, counties, 1)
 	assert.Equal(t, float64(1), counties[0].(map[string]any)["count"])

@@ -17,19 +17,20 @@ import (
 const submissionsPrefix = "repository/submissions/"
 
 type settingsState struct {
-	Open      bool
-	Intro     string
-	Terms     string
-	UpdatedAt *time.Time
+	Open        bool
+	Intro       string
+	Terms       string
+	UpdatedAt   *time.Time
+	DemoVisible bool
 }
 
 func (h *Handler) loadSettings(ctx context.Context) (settingsState, error) {
 	var s settingsState
 	var intro *string
 	err := h.pool.QueryRow(ctx, `
-SELECT submissions_open, submission_intro, terms_version, updated_at
+SELECT submissions_open, submission_intro, terms_version, demo_records_visible, updated_at
 FROM repository_settings WHERE id = 'default'`).
-		Scan(&s.Open, &intro, &s.Terms, &s.UpdatedAt)
+		Scan(&s.Open, &intro, &s.Terms, &s.DemoVisible, &s.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return settingsState{Open: false, Terms: "2026-11"}, nil
 	}
