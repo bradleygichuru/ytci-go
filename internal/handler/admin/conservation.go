@@ -113,7 +113,7 @@ func (h *ConservationAdminHandler) Create(w http.ResponseWriter, r *http.Request
 	var id string
 	err := h.pool.QueryRow(r.Context(),
 		`INSERT INTO conservation_activities (title, organizer, description, location, location_label, privacy_level, event_date, impact_metric, impact_target, impact_actual, measurement_unit, progress_driver, participant_limit, badge_name, badge_icon_url, created_by)
-		 VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326), $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
+		 VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326), $6, $7, NULLIF($8, '')::date, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
 		req.Title, req.Organizer, req.Description, valOrNilFloat(req.Lng), valOrNilFloat(req.Lat),
 		req.LocationLabel, privacyLevel, req.EventDate, req.ImpactMetric,
 		req.ImpactTarget, req.ImpactActual, req.MeasurementUnit,

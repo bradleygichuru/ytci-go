@@ -266,3 +266,54 @@ func (h *PushHandler) HistoryDetail(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
 }
+
+// ValidateTokens reports the estimated reachable-device count for an audience so
+// the campaigns push UI can preview reach before sending. It reuses
+// ResolveProgramTargets — the same eligibility resolution the delivery worker
+// uses — so the preview stays consistent with what an actual send delivers.
+// Request: {type: all|county|role|interest, value?}. Response: {devices, audience}.
+func (h *PushHandler) ValidateTokens(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Type  string `json:"type"`
+		Value string `json:"value"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		handler.WriteError(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid request body")
+		return
+	}
+
+	audience := push.TargetAudience{}
+	switch req.Type {
+	case "county":
+		if req.Value != "" {
+			var gid int
+			if err := h.pool.QueryRow(r.Context(),
+				`SELECT gid FROM kenya_counties WHERE lower(adm1_name)=lower($1) LIMIT 1`, req.Value).Scan(&gid); err == nil {
+				audience.CountyGIDs = []int{gid}
+			} else {
+				// A county that does not exist must not silently become a global count.
+				audience.CountyGIDs = []int{-1}
+			}
+		}
+	case "interest":
+		if req.Value != "" {
+			audience.Interests = []string{req.Value}
+		}
+	case "role":
+		handler.WriteError(w, http.StatusBadRequest, "INVALID_AUDIENCE", "role targeting is not supported")
+		return
+	}
+	// "all" and any unknown type => global audience (no county/interest filters).
+
+	targets, err := push.ResolveProgramTargets(r.Context(), h.pool, audience)
+	if err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to estimate audience reach", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"devices":  len(targets),
+		"audience": map[string]string{"type": req.Type, "value": req.Value},
+	})
+}

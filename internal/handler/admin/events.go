@@ -76,6 +76,18 @@ func scanEvent(e *adminEvent) []any {
 	}
 }
 
+// eventScanCols lists the events columns in the exact order scanEvent consumes
+// them. SELECT * / RETURNING * is unsafe here: later migrations (MICE 0017,
+// county_gid 0070, highlights 0071) added columns the positional scan does not
+// read, so every Scan failed with a column-count mismatch — surfacing as HTTP
+// 500 "failed to list events" (and broken create/update/get) on the admin
+// events endpoints. Selecting the explicit column list keeps the scan stable
+// regardless of future additions.
+const eventScanCols = `id, title, organizer, county, venue, event_date, end_date, type, ` +
+	`status, description, contact_email, contact_phone, image_url, reminder_enabled, ` +
+	`reminder_minutes, created_by, created_at, updated_at, start_time, end_time, ` +
+	`entry_fee, location_lat, location_lng, organizer_avatar_url`
+
 func (h *EventsHandler) writeEvent(w http.ResponseWriter, r *http.Request, e adminEvent) {
 	resp := make(map[string]any)
 	out, _ := json.Marshal(e)
@@ -369,7 +381,7 @@ func (h *EventsHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	firstPage := func(lim int32) ([]adminEvent, error) {
 		rows, err := h.pool.Query(r.Context(),
-			`SELECT * FROM events ORDER BY event_date ASC LIMIT $1`, lim)
+			"SELECT "+eventScanCols+" FROM events ORDER BY event_date ASC LIMIT $1", lim)
 		if err != nil {
 			return nil, err
 		}
@@ -391,7 +403,7 @@ func (h *EventsHandler) List(w http.ResponseWriter, r *http.Request) {
 		d.Scan(sortValue)
 		uid.Scan(id)
 		rows, err := h.pool.Query(r.Context(),
-			`SELECT * FROM events WHERE event_date > $1 OR (event_date = $1 AND id > $2) ORDER BY event_date ASC, id ASC LIMIT $3`,
+			"SELECT "+eventScanCols+" FROM events WHERE event_date > $1 OR (event_date = $1 AND id > $2) ORDER BY event_date ASC, id ASC LIMIT $3",
 			d, uid, lim)
 		if err != nil {
 			return nil, err
@@ -497,7 +509,7 @@ func (h *EventsHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	row := h.pool.QueryRow(r.Context(),
 		`INSERT INTO events (title, organizer, county, venue, event_date, end_date, type, description, contact_email, contact_phone, image_url, reminder_enabled, reminder_minutes, created_by)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING `+eventScanCols,
 		req.Title, req.Organizer, req.County, strPtr(req.Venue),
 		parseDate(req.EventDate), endDate, req.Type, strPtr(req.Desc),
 		strPtr(req.Contact), strPtr(req.ContactPhone), imgUrl,
@@ -590,7 +602,7 @@ func (h *EventsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	q := "UPDATE events SET updated_at = now()" + sets + " WHERE id = $1 RETURNING *"
+	q := "UPDATE events SET updated_at = now()" + sets + " WHERE id = $1 RETURNING " + eventScanCols
 
 	var e adminEvent
 	err := h.pool.QueryRow(r.Context(), q, args...).Scan(scanEvent(&e)...)
@@ -620,7 +632,7 @@ func (h *EventsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *EventsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	eventID := r.PathValue("id")
-	row := h.pool.QueryRow(r.Context(), `SELECT * FROM events WHERE id = $1`, eventID)
+	row := h.pool.QueryRow(r.Context(), "SELECT "+eventScanCols+" FROM events WHERE id = $1", eventID)
 
 	var e adminEvent
 	if err := row.Scan(scanEvent(&e)...); err != nil {

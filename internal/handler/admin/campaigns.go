@@ -99,6 +99,11 @@ func (h *CampaignAdminHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.StartDate == "" {
+		handler.WriteError(w, http.StatusBadRequest, "VALIDATION_ERROR", "start_date is required")
+		return
+	}
+
 	if req.Audience != "" && req.Audience != "all" {
 		var parsed map[string]any
 		if err := json.Unmarshal([]byte(req.Audience), &parsed); err != nil {

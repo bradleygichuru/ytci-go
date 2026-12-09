@@ -217,7 +217,7 @@ func (h *ChallengeAdminHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var id string
 	if err := h.pool.QueryRow(r.Context(),
 		`INSERT INTO challenges (title, description, badge_name, rules, badge_icon_url, eligibility, status, start_date, end_date, created_by)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'draft', $7, $8, $9) RETURNING id`,
+		 VALUES ($1, $2, $3, $4, $5, NULLIF($6, '')::jsonb, 'draft', $7, $8, $9) RETURNING id`,
 		req.Title, req.Description, req.BadgeName, req.Rules, req.BadgeIconURL, req.Eligibility,
 		startDate, endDate, middleware.UserID(r.Context()),
 	).Scan(&id); err != nil {

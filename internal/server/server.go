@@ -365,6 +365,7 @@ func mountAdminRoutes(sub chi.Router, h *handlers, r2client r2.Store, jwks *midd
 			aR.Post("/push/schedule", h.pushAdmin.Schedule)
 			aR.Get("/push/history", h.pushAdmin.History)
 			aR.Get("/push/history/{id}", h.pushAdmin.HistoryDetail)
+			aR.Post("/push/validate-tokens", h.pushAdmin.ValidateTokens)
 		}
 
 		aR.Get("/comments/moderation", h.adminComments.ModerationList)
