@@ -56,7 +56,7 @@ type adminEvent struct {
 	ImageUrl           *string          `json:"imageUrl"`
 	ReminderEnabled    *bool            `json:"reminderEnabled"`
 	ReminderMinutes    *int32           `json:"reminderMinutes"`
-	CreatedBy          pgtype.UUID      `json:"-"`
+	CreatedBy          pgtype.Text      `json:"-"` // events.created_by is TEXT in the live DB (drifted from the UUID declared in migration 0002); scan as text.
 	CreatedAt          pgtype.Timestamp `json:"createdAt"`
 	UpdatedAt          pgtype.Timestamp `json:"updatedAt"`
 	StartTime          *string          `json:"startTime"`
