@@ -456,7 +456,7 @@ LEFT JOIN (
   WHERE status = 'published' AND ($1::boolean = true OR NOT is_demo)
   GROUP BY county_gid
 ) cnt ON cnt.county_gid = kc.gid
-WHERE lower(kc.adm1_name) = lower($2) OR kc.slug = $2`,
+WHERE lower(kc.adm1_name) = lower(replace($2, '-', ' '))`,
 		settings.DemoVisible, slug).
 		Scan(&p.GID, &name, &p.Slug, &p.Summary, &p.BodyMD, &p.HeroMediaID,
 			&highlights, &p.TourismNotes, &p.ConservationNotes, &p.Featured,

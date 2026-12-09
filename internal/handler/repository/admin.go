@@ -1107,7 +1107,7 @@ func (h *Handler) CreateAdminCounty(w http.ResponseWriter, r *http.Request) {
 INSERT INTO county_profiles (county_gid, slug, summary, body_md, highlights, status)
 SELECT kc.gid, $2, NULLIF($3, ''), NULLIF($4, ''), $5::text[], 'draft'
 FROM kenya_counties kc
-WHERE lower(kc.adm1_name) = lower($1) OR kc.slug = $1
+WHERE lower(kc.adm1_name) = lower(replace($1, '-', ' '))
 RETURNING county_gid`,
 		req.Slug, slug, req.Summary, req.BodyMD, pqArray(req.Highlights)).Scan(&gid)
 	if err != nil {
