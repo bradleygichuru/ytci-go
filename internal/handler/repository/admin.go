@@ -402,6 +402,16 @@ RETURNING id::text`,
 		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to set gallery", err)
 		return
 	}
+	if err := h.upsertEntryMetadata(ctx, tx, id, req.Metadata); err != nil {
+		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to save entry metadata", err)
+		return
+	}
+	if req.IsDemo != nil {
+		if _, err := tx.Exec(ctx, `UPDATE repository_entries SET is_demo = $2 WHERE id = $1`, id, *req.IsDemo); err != nil {
+			handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to set demo flag", err)
+			return
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to save entry", err)
 		return
@@ -669,6 +679,19 @@ WHERE id = $1`,
 		}
 		if err := h.replaceGallery(ctx, tx, current.ID, ids); err != nil {
 			handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to set gallery", err)
+			return
+		}
+	}
+
+	if req.IsDemo != nil {
+		if _, err := tx.Exec(ctx, `UPDATE repository_entries SET is_demo = $2 WHERE id = $1`, current.ID, *req.IsDemo); err != nil {
+			handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to set demo flag", err)
+			return
+		}
+	}
+	if req.Metadata != nil {
+		if err := h.upsertEntryMetadata(ctx, tx, current.ID, *req.Metadata); err != nil {
+			handler.WriteServerError(w, r, "INTERNAL_ERROR", "failed to save entry metadata", err)
 			return
 		}
 	}
@@ -1238,6 +1261,65 @@ ON CONFLICT (entry_id, media_id) DO UPDATE SET sort_order = EXCLUDED.sort_order`
 		}
 	}
 	return nil
+}
+
+// upsertEntryMetadata writes type-specific metadata for an entry into
+// repository_entry_metadata. Known keys map to typed columns; the whole object
+// is also stored in extra so nothing is lost before a column is promoted.
+func (h *Handler) upsertEntryMetadata(
+	ctx context.Context,
+	tx pgx.Tx,
+	entryID string,
+	metadata map[string]any,
+) error {
+	if len(metadata) == 0 {
+		return nil
+	}
+	str := func(key string) *string {
+		if v, ok := metadata[key].(string); ok && v != "" {
+			return &v
+		}
+		return nil
+	}
+	var year *int32
+	switch v := metadata["publicationYear"].(type) {
+	case float64:
+		y := int32(v)
+		year = &y
+	case int:
+		y := int32(v)
+		year = &y
+	}
+	var peer *bool
+	if v, ok := metadata["peerReviewed"].(bool); ok {
+		peer = &v
+	}
+	extra, err := json.Marshal(metadata)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+INSERT INTO repository_entry_metadata
+  (entry_id, publisher, license, language, dataset_format, spatial_coverage,
+   rights_holder, usage_notes, publication_year, peer_reviewed, extra)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+ON CONFLICT (entry_id) DO UPDATE SET
+  publisher = COALESCE(excluded.publisher, repository_entry_metadata.publisher),
+  license = COALESCE(excluded.license, repository_entry_metadata.license),
+  language = COALESCE(excluded.language, repository_entry_metadata.language),
+  dataset_format = COALESCE(excluded.dataset_format, repository_entry_metadata.dataset_format),
+  spatial_coverage = COALESCE(excluded.spatial_coverage, repository_entry_metadata.spatial_coverage),
+  rights_holder = COALESCE(excluded.rights_holder, repository_entry_metadata.rights_holder),
+  usage_notes = COALESCE(excluded.usage_notes, repository_entry_metadata.usage_notes),
+  publication_year = COALESCE(excluded.publication_year, repository_entry_metadata.publication_year),
+  peer_reviewed = COALESCE(excluded.peer_reviewed, repository_entry_metadata.peer_reviewed),
+  extra = excluded.extra,
+  updated_at = now()`,
+		entryID,
+		str("publisher"), str("license"), str("language"), str("datasetFormat"),
+		str("spatialCoverage"), str("rightsHolder"), str("usageNotes"),
+		year, peer, extra)
+	return err
 }
 
 func dedupeStrings(values []string) []string {

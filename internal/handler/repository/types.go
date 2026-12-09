@@ -374,6 +374,8 @@ type adminCreateRequest struct {
 	EmbedURL            string       `json:"embedUrl"`
 	Status              string       `json:"status"`
 	Featured            bool         `json:"featured"`
+	Metadata            map[string]any `json:"metadata"`
+	IsDemo              *bool        `json:"isDemo"`
 }
 
 type adminUpdateRequest struct {
@@ -393,10 +395,12 @@ type adminUpdateRequest struct {
 	CoverMediaID        *string       `json:"coverMediaId"`
 	DocumentMediaID     *string       `json:"documentMediaId"`
 	GalleryMediaIDs     *[]string     `json:"galleryMediaIds"`
-	ExternalURL         *string       `json:"externalUrl"`
-	EmbedURL            *string       `json:"embedUrl"`
-	Status              *string       `json:"status"`
-	Featured            *bool         `json:"featured"`
+	ExternalURL         *string         `json:"externalUrl"`
+	EmbedURL            *string         `json:"embedUrl"`
+	Status              *string         `json:"status"`
+	Featured            *bool           `json:"featured"`
+	Metadata            *map[string]any `json:"metadata"`
+	IsDemo              *bool           `json:"isDemo"`
 }
 
 type moderationRequest struct {
