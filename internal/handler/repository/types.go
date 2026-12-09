@@ -13,6 +13,7 @@ var Kinds = []string{
 	"publication",
 	"dataset",
 	"youth_story",
+	"statistics",
 }
 
 var kindLabels = map[string]string{
@@ -23,6 +24,7 @@ var kindLabels = map[string]string{
 	"publication":           "Publications",
 	"dataset":               "Datasets",
 	"youth_story":           "Youth Stories",
+	"statistics":            "Statistics",
 }
 
 // Public submissions are limited to the two collection types an entrant can
@@ -242,20 +244,20 @@ type statsResponse struct {
 }
 
 type publicSettings struct {
-	SubmissionsOpen   bool   `json:"submissionsOpen"`
-	SubmissionIntro   string `json:"submissionIntro"`
-	TermsVersion      string `json:"termsVersion"`
-	UpdatedAt         string `json:"updatedAt"`
-	DemoRecordsVisible bool  `json:"demoRecordsVisible"`
+	SubmissionsOpen    bool   `json:"submissionsOpen"`
+	SubmissionIntro    string `json:"submissionIntro"`
+	TermsVersion       string `json:"termsVersion"`
+	UpdatedAt          string `json:"updatedAt"`
+	DemoRecordsVisible bool   `json:"demoRecordsVisible"`
 }
 
 type adminSettings struct {
-	ID                string `json:"id"`
-	SubmissionsOpen   bool   `json:"submissionsOpen"`
-	SubmissionIntro   string `json:"submissionIntro"`
-	TermsVersion      string `json:"termsVersion"`
-	UpdatedAt         string `json:"updatedAt"`
-	DemoRecordsVisible bool  `json:"demoRecordsVisible"`
+	ID                 string `json:"id"`
+	SubmissionsOpen    bool   `json:"submissionsOpen"`
+	SubmissionIntro    string `json:"submissionIntro"`
+	TermsVersion       string `json:"termsVersion"`
+	UpdatedAt          string `json:"updatedAt"`
+	DemoRecordsVisible bool   `json:"demoRecordsVisible"`
 }
 
 // ---------------------------------------------------------------------------
@@ -318,35 +320,35 @@ type submissionResponse struct {
 }
 
 type countyProfile struct {
-	GID             int       `json:"gid"`
-	Slug            string    `json:"slug"`
-	Name            string    `json:"name"`
-	Summary         string    `json:"summary"`
-	BodyMD          string    `json:"bodyMd"`
-	HeroMediaID     *string   `json:"heroMediaId"`
-	Highlights      []string  `json:"highlights"`
-	TourismNotes    *string   `json:"tourismNotes"`
+	GID               int      `json:"gid"`
+	Slug              string   `json:"slug"`
+	Name              string   `json:"name"`
+	Summary           string   `json:"summary"`
+	BodyMD            string   `json:"bodyMd"`
+	HeroMediaID       *string  `json:"heroMediaId"`
+	Highlights        []string `json:"highlights"`
+	TourismNotes      *string  `json:"tourismNotes"`
 	ConservationNotes *string  `json:"conservationNotes"`
-	Featured        bool      `json:"featured"`
-	Status          string    `json:"status"`
-	PublishedAt     *string   `json:"publishedAt"`
-	IsDemo          bool      `json:"isDemo"`
-	CreatedAt       string    `json:"createdAt"`
-	UpdatedAt       string    `json:"updatedAt"`
-	EntryCount      int       `json:"entryCount"`
+	Featured          bool     `json:"featured"`
+	Status            string   `json:"status"`
+	PublishedAt       *string  `json:"publishedAt"`
+	IsDemo            bool     `json:"isDemo"`
+	CreatedAt         string   `json:"createdAt"`
+	UpdatedAt         string   `json:"updatedAt"`
+	EntryCount        int      `json:"entryCount"`
 }
 
 type countyProfileInput struct {
-	Slug            string   `json:"slug"`
-	Summary         string   `json:"summary"`
-	BodyMD          string   `json:"bodyMd"`
-	HeroMediaID     *string  `json:"heroMediaId"`
-	Highlights      []string `json:"highlights"`
-	TourismNotes    *string  `json:"tourismNotes"`
-	ConservationNotes *string `json:"conservationNotes"`
-	Featured        *bool    `json:"featured"`
-	Status          string   `json:"status"`
-	IsDemo          *bool    `json:"isDemo"`
+	Slug              string   `json:"slug"`
+	Summary           string   `json:"summary"`
+	BodyMD            string   `json:"bodyMd"`
+	HeroMediaID       *string  `json:"heroMediaId"`
+	Highlights        []string `json:"highlights"`
+	TourismNotes      *string  `json:"tourismNotes"`
+	ConservationNotes *string  `json:"conservationNotes"`
+	Featured          *bool    `json:"featured"`
+	Status            string   `json:"status"`
+	IsDemo            *bool    `json:"isDemo"`
 }
 
 // ---------------------------------------------------------------------------
@@ -354,47 +356,47 @@ type countyProfileInput struct {
 // ---------------------------------------------------------------------------
 
 type adminCreateRequest struct {
-	Kind                string       `json:"kind"`
-	Slug                string       `json:"slug"`
-	Title               string       `json:"title"`
-	Summary             string       `json:"summary"`
-	BodyMD              string       `json:"bodyMd"`
-	County              string       `json:"county"`
-	Category            string       `json:"category"`
-	Tags                []string     `json:"tags"`
-	AuthorName          string       `json:"authorName"`
-	AuthorOrg           string       `json:"authorOrg"`
-	TeamMembers         []teamMember `json:"teamMembers"`
-	CompetitionName     string       `json:"competitionName"`
-	CompetitionCategory string       `json:"competitionCategory"`
-	CoverMediaID        *string      `json:"coverMediaId"`
-	DocumentMediaID     *string      `json:"documentMediaId"`
-	GalleryMediaIDs     []string     `json:"galleryMediaIds"`
-	ExternalURL         string       `json:"externalUrl"`
-	EmbedURL            string       `json:"embedUrl"`
-	Status              string       `json:"status"`
-	Featured            bool         `json:"featured"`
+	Kind                string         `json:"kind"`
+	Slug                string         `json:"slug"`
+	Title               string         `json:"title"`
+	Summary             string         `json:"summary"`
+	BodyMD              string         `json:"bodyMd"`
+	County              string         `json:"county"`
+	Category            string         `json:"category"`
+	Tags                []string       `json:"tags"`
+	AuthorName          string         `json:"authorName"`
+	AuthorOrg           string         `json:"authorOrg"`
+	TeamMembers         []teamMember   `json:"teamMembers"`
+	CompetitionName     string         `json:"competitionName"`
+	CompetitionCategory string         `json:"competitionCategory"`
+	CoverMediaID        *string        `json:"coverMediaId"`
+	DocumentMediaID     *string        `json:"documentMediaId"`
+	GalleryMediaIDs     []string       `json:"galleryMediaIds"`
+	ExternalURL         string         `json:"externalUrl"`
+	EmbedURL            string         `json:"embedUrl"`
+	Status              string         `json:"status"`
+	Featured            bool           `json:"featured"`
 	Metadata            map[string]any `json:"metadata"`
-	IsDemo              *bool        `json:"isDemo"`
+	IsDemo              *bool          `json:"isDemo"`
 }
 
 type adminUpdateRequest struct {
-	Kind                *string       `json:"kind"`
-	Slug                *string       `json:"slug"`
-	Title               *string       `json:"title"`
-	Summary             *string       `json:"summary"`
-	BodyMD              *string       `json:"bodyMd"`
-	County              *string       `json:"county"`
-	Category            *string       `json:"category"`
-	Tags                *[]string     `json:"tags"`
-	AuthorName          *string       `json:"authorName"`
-	AuthorOrg           *string       `json:"authorOrg"`
-	TeamMembers         *[]teamMember `json:"teamMembers"`
-	CompetitionName     *string       `json:"competitionName"`
-	CompetitionCategory *string       `json:"competitionCategory"`
-	CoverMediaID        *string       `json:"coverMediaId"`
-	DocumentMediaID     *string       `json:"documentMediaId"`
-	GalleryMediaIDs     *[]string     `json:"galleryMediaIds"`
+	Kind                *string         `json:"kind"`
+	Slug                *string         `json:"slug"`
+	Title               *string         `json:"title"`
+	Summary             *string         `json:"summary"`
+	BodyMD              *string         `json:"bodyMd"`
+	County              *string         `json:"county"`
+	Category            *string         `json:"category"`
+	Tags                *[]string       `json:"tags"`
+	AuthorName          *string         `json:"authorName"`
+	AuthorOrg           *string         `json:"authorOrg"`
+	TeamMembers         *[]teamMember   `json:"teamMembers"`
+	CompetitionName     *string         `json:"competitionName"`
+	CompetitionCategory *string         `json:"competitionCategory"`
+	CoverMediaID        *string         `json:"coverMediaId"`
+	DocumentMediaID     *string         `json:"documentMediaId"`
+	GalleryMediaIDs     *[]string       `json:"galleryMediaIds"`
 	ExternalURL         *string         `json:"externalUrl"`
 	EmbedURL            *string         `json:"embedUrl"`
 	Status              *string         `json:"status"`
@@ -409,10 +411,10 @@ type moderationRequest struct {
 }
 
 type settingsPatch struct {
-	SubmissionsOpen   *bool  `json:"submissionsOpen"`
-	SubmissionIntro   *string `json:"submissionIntro"`
-	TermsVersion      *string `json:"termsVersion"`
-	DemoRecordsVisible *bool `json:"demoRecordsVisible"`
+	SubmissionsOpen    *bool   `json:"submissionsOpen"`
+	SubmissionIntro    *string `json:"submissionIntro"`
+	TermsVersion       *string `json:"termsVersion"`
+	DemoRecordsVisible *bool   `json:"demoRecordsVisible"`
 }
 
 // ---------------------------------------------------------------------------
